@@ -1,0 +1,93 @@
+# 忽略环境配置文件
+.env
+.env.local
+.env.*.local
+
+# 忽略日志文件
+logs/
+*.log
+*.log.*
+
+# 忽略构建产物
+target/
+dist/
+build/
+out/
+.next/
+
+# 忽略依赖目录
+node_modules/
+.pnpm-store/
+.npm/
+.yarn/
+
+# 忽略IDE配置
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# 忽略操作系统文件
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# 忽略临时文件
+*.tmp
+*.temp
+*.pid
+*.seed
+*.pid.lock
+
+# 忽略缓存文件
+.cache/
+.parcel-cache/
+.eslintcache
+.stylelintcache
+
+# 忽略测试覆盖率报告
+coverage/
+*.lcov
+.nyc_output/
+
+# 忽略包管理器锁文件（可选）
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
+
+# 忽略Maven包装器
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# 忽略Gradle
+.gradle
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+# 忽略数据文件
+*.sql.backup
+*.dump
+data/
+
+# 忽略SSL证书
+*.pem
+*.key
+*.crt
+*.csr
+
+# 忽略Docker数据卷
+docker/volumes/
+
+# 忽略AI模型文件
+*.bin
+*.safetensors
+*.gguf
+models/

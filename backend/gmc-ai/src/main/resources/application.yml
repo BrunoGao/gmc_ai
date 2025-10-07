@@ -1,0 +1,33 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: gmc-ai
+  
+  redis:
+    host: localhost
+    port: 6379
+    password: ${REDIS_PASSWORD:gmc_redis_2024}
+    database: 2
+
+ollama:
+  base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+  model: ${OLLAMA_MODEL:qwen3:32b}
+  timeout: 60s
+
+milvus:
+  host: ${MILVUS_HOST:localhost}
+  port: ${MILVUS_PORT:19530}
+  collection: gmc_embeddings
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+logging:
+  level:
+    com.sygroup.gmc: debug
+    io.milvus: debug

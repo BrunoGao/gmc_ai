@@ -1,0 +1,267 @@
+version: '3.8'
+
+services:
+  # MySQL 主数据库
+  mysql:
+    image: mysql:8.0
+    container_name: gmc-mysql
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-gmc_root_2024}
+      MYSQL_DATABASE: gmc_platform
+      MYSQL_USER: gmc_user
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-gmc_pass_2024}
+      TZ: Asia/Shanghai
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./sql/init:/docker-entrypoint-initdb.d
+      - ./config/mysql/my.cnf:/etc/mysql/conf.d/my.cnf
+    command: --default-authentication-plugin=mysql_native_password
+    restart: unless-stopped
+    networks:
+      - gmc-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  # Redis 缓存
+  redis:
+    image: redis:7-alpine
+    container_name: gmc-redis
+    ports:
+      - "6379:6379"
+    environment:
+      TZ: Asia/Shanghai
+    volumes:
+      - redis_data:/data
+      - ./config/redis/redis.conf:/usr/local/etc/redis/redis.conf
+    command: redis-server /usr/local/etc/redis/redis.conf --requirepass ${REDIS_PASSWORD:-gmc_redis_2024}
+    restart: unless-stopped
+    networks:
+      - gmc-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Elasticsearch 搜索引擎
+  elasticsearch:
+    image: elasticsearch:8.11.0
+    container_name: gmc-elasticsearch
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    environment:
+      - node.name=gmc-es-node1
+      - cluster.name=gmc-cluster
+      - discovery.type=single-node
+      - bootstrap.memory_lock=true
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms2g -Xmx2g"
+      - TZ=Asia/Shanghai
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+      - ./config/elasticsearch/elasticsearch.yml:/usr/share/elasticsearch/config/elasticsearch.yml
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    restart: unless-stopped
+    networks:
+      - gmc-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Milvus 向量数据库依赖: etcd
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.5
+    container_name: gmc-etcd
+    environment:
+      - ETCD_AUTO_COMPACTION_MODE=revision
+      - ETCD_AUTO_COMPACTION_RETENTION=1000
+      - ETCD_QUOTA_BACKEND_BYTES=4294967296
+      - ETCD_SNAPSHOT_COUNT=50000
+      - TZ=Asia/Shanghai
+    volumes:
+      - etcd_data:/etcd
+    command: etcd -advertise-client-urls=http://127.0.0.1:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd
+    ports:
+      - "2379:2379"
+      - "2380:2380"
+    restart: unless-stopped
+    networks:
+      - gmc-network
+
+  # MinIO 对象存储
+  minio:
+    image: minio/minio:latest
+    container_name: gmc-minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-gmc_minio_access}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-gmc_minio_secret_2024}
+      TZ: Asia/Shanghai
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    restart: unless-stopped
+    networks:
+      - gmc-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
+  # Milvus 向量数据库
+  milvus:
+    image: milvusdb/milvus:v2.3.3
+    container_name: gmc-milvus
+    ports:
+      - "19530:19530"
+      - "9091:9091"
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      MINIO_ADDRESS: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-gmc_minio_access}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-gmc_minio_secret_2024}
+      TZ: Asia/Shanghai
+    volumes:
+      - milvus_data:/var/lib/milvus
+      - ./config/milvus/milvus.yaml:/milvus/configs/milvus.yaml
+    depends_on:
+      - etcd
+      - minio
+    restart: unless-stopped
+    networks:
+      - gmc-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Ollama AI模型服务
+  ollama:
+    image: ollama/ollama:latest
+    container_name: gmc-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+      - ./ai-service/models:/app/models
+    environment:
+      OLLAMA_HOST: 0.0.0.0
+      OLLAMA_ORIGINS: "*"
+      OLLAMA_NUM_PARALLEL: 4
+      OLLAMA_MAX_LOADED_MODELS: 2
+      TZ: Asia/Shanghai
+    deploy:
+      resources:
+        limits:
+          memory: 16G
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+    networks:
+      - gmc-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434/api/tags"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # AI服务
+  ai-service:
+    build:
+      context: ../ai-service
+      dockerfile: Dockerfile
+    container_name: gmc-ai-service
+    ports:
+      - "8090:8090"
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+      MILVUS_HOST: milvus
+      MILVUS_PORT: 19530
+      REDIS_URL: redis://redis:6379/1
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-gmc_redis_2024}
+      MYSQL_URL: jdbc:mysql://mysql:3306/gmc_platform
+      MYSQL_USERNAME: gmc_user
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-gmc_pass_2024}
+      TZ: Asia/Shanghai
+    volumes:
+      - ./logs/ai:/app/logs
+    depends_on:
+      - ollama
+      - milvus
+      - redis
+      - mysql
+    restart: unless-stopped
+    networks:
+      - gmc-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8090/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Nginx 反向代理
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: gmc-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./config/nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./config/nginx/ssl:/etc/nginx/ssl
+      - ./logs/nginx:/var/log/nginx
+      - nginx_html:/usr/share/nginx/html
+    depends_on:
+      - ai-service
+    restart: unless-stopped
+    networks:
+      - gmc-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+# 数据卷
+volumes:
+  mysql_data:
+    driver: local
+  redis_data:
+    driver: local
+  elasticsearch_data:
+    driver: local
+  etcd_data:
+    driver: local
+  minio_data:
+    driver: local
+  milvus_data:
+    driver: local
+  ollama_models:
+    driver: local
+  nginx_html:
+    driver: local
+
+# 网络
+networks:
+  gmc-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

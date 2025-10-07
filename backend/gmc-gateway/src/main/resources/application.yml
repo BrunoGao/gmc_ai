@@ -1,0 +1,85 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: gmc-gateway
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      routes:
+        - id: user-service
+          uri: lb://gmc-user
+          predicates:
+            - Path=/api/user/**
+          filters:
+            - StripPrefix=2
+            
+        - id: achievement-service
+          uri: lb://gmc-achievement
+          predicates:
+            - Path=/api/achievement/**
+          filters:
+            - StripPrefix=2
+            
+        - id: demand-service
+          uri: lb://gmc-demand
+          predicates:
+            - Path=/api/demand/**
+          filters:
+            - StripPrefix=2
+            
+        - id: match-service
+          uri: lb://gmc-match
+          predicates:
+            - Path=/api/match/**
+          filters:
+            - StripPrefix=2
+            
+        - id: notification-service
+          uri: lb://gmc-notification
+          predicates:
+            - Path=/api/notification/**
+          filters:
+            - StripPrefix=2
+            
+        - id: ai-service
+          uri: lb://gmc-ai
+          predicates:
+            - Path=/api/ai/**
+          filters:
+            - StripPrefix=2
+            
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowed-origins: "*"
+            allowed-methods: "*"
+            allowed-headers: "*"
+            allow-credentials: false
+
+  redis:
+    host: localhost
+    port: 6379
+    password: ${REDIS_PASSWORD:gmc_redis_2024}
+    database: 0
+    lettuce:
+      pool:
+        max-active: 200
+        max-wait: -1
+        max-idle: 10
+        min-idle: 0
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+
+logging:
+  level:
+    com.sygroup.gmc: debug
+    org.springframework.cloud.gateway: debug
