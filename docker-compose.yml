@@ -1,0 +1,210 @@
+version: '3.8'
+
+services:
+  # PostgreSQL数据库 + pgvector
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: gmc-postgres
+    environment:
+      POSTGRES_DB: gmc_platform
+      POSTGRES_USER: gmc_user
+      POSTGRES_PASSWORD: gmc_pass
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --lc-collate=C --lc-ctype=C"
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/init:/docker-entrypoint-initdb.d
+    command: postgres -c shared_preload_libraries=vector -c max_connections=200
+    restart: unless-stopped
+
+  # Redis缓存
+  redis:
+    image: redis:7.2-alpine
+    container_name: gmc-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    restart: unless-stopped
+
+  # Elasticsearch搜索引擎
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: gmc-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms1g -Xmx1g"
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    restart: unless-stopped
+
+  # MinIO对象存储
+  minio:
+    image: minio/minio:latest
+    container_name: gmc-minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: admin123456
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    restart: unless-stopped
+
+  # Ollama AI模型服务
+  ollama:
+    image: ollama/ollama:latest
+    container_name: gmc-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+      - OLLAMA_ORIGINS=*
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  # AI服务
+  ai-service:
+    build: ./ai-service
+    container_name: gmc-ai-service
+    ports:
+      - "8090:8090"
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - POSTGRES_HOST=postgres
+      - REDIS_URL=redis://redis:6379/1
+      - ELASTICSEARCH_HOST=elasticsearch
+    depends_on:
+      - postgres
+      - redis
+      - elasticsearch
+      - ollama
+    volumes:
+      - ./logs/ai:/app/logs
+    restart: unless-stopped
+
+  # Spring Boot网关
+  gateway:
+    build: ./backend/gmc-gateway
+    container_name: gmc-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - DB_HOST=postgres
+      - REDIS_HOST=redis
+      - AI_SERVICE_URL=http://ai-service:8090
+    depends_on:
+      - postgres
+      - redis
+      - ai-service
+    volumes:
+      - ./logs/gateway:/app/logs
+    restart: unless-stopped
+
+  # 用户服务
+  user-service:
+    build: ./backend/gmc-user
+    container_name: gmc-user-service
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - DB_HOST=postgres
+      - REDIS_HOST=redis
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./logs/user:/app/logs
+    restart: unless-stopped
+
+  # 成果管理服务
+  achievement-service:
+    build: ./backend/gmc-achievement
+    container_name: gmc-achievement-service
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - DB_HOST=postgres
+      - REDIS_HOST=redis
+      - AI_SERVICE_URL=http://ai-service:8090
+      - ES_HOST=elasticsearch
+    depends_on:
+      - postgres
+      - redis
+      - elasticsearch
+      - ai-service
+    volumes:
+      - ./logs/achievement:/app/logs
+    restart: unless-stopped
+
+  # AI智能服务
+  intelligent-service:
+    build: ./backend/gmc-ai
+    container_name: gmc-intelligent-service
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - DB_HOST=postgres
+      - REDIS_HOST=redis
+      - AI_SERVICE_URL=http://ai-service:8090
+    depends_on:
+      - postgres
+      - redis
+      - ai-service
+    volumes:
+      - ./logs/intelligent:/app/logs
+    restart: unless-stopped
+
+  # 前端应用
+  frontend:
+    build: ./frontend
+    container_name: gmc-frontend
+    ports:
+      - "3000:80"
+    environment:
+      - VITE_API_BASE_URL=http://localhost:8080
+      - VITE_AI_SERVICE_URL=http://localhost:8090
+    depends_on:
+      - gateway
+    restart: unless-stopped
+
+  # Nginx反向代理
+  nginx:
+    image: nginx:alpine
+    container_name: gmc-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./nginx/conf.d:/etc/nginx/conf.d
+      - ./nginx/ssl:/etc/nginx/ssl
+    depends_on:
+      - frontend
+      - gateway
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  elasticsearch_data:
+  minio_data:
+  ollama_models:
+
+networks:
+  default:
+    name: gmc-network

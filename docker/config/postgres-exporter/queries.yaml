@@ -1,0 +1,173 @@
+pg_stat_statements:
+  query: "SELECT schemaname, tablename, attname, n_distinct, correlation FROM pg_stats WHERE schemaname = current_schema()"
+  master: true
+  metrics:
+    - schemaname:
+        usage: "LABEL"
+        description: "Name of the schema"
+    - tablename:
+        usage: "LABEL"
+        description: "Name of the table"
+    - attname:
+        usage: "LABEL"
+        description: "Name of the attribute"
+    - n_distinct:
+        usage: "GAUGE"
+        description: "Number of distinct values"
+    - correlation:
+        usage: "GAUGE"
+        description: "Statistical correlation"
+
+pg_database_size:
+  query: "SELECT datname, pg_database_size(datname) as size_bytes FROM pg_database"
+  master: true
+  metrics:
+    - datname:
+        usage: "LABEL"
+        description: "Database name"
+    - size_bytes:
+        usage: "GAUGE"
+        description: "Database size in bytes"
+
+pg_table_size:
+  query: "SELECT schemaname, tablename, pg_total_relation_size(schemaname||'.'||tablename) AS size_bytes FROM pg_tables WHERE schemaname = 'gmc'"
+  master: true
+  metrics:
+    - schemaname:
+        usage: "LABEL"
+        description: "Schema name"
+    - tablename:
+        usage: "LABEL"
+        description: "Table name"
+    - size_bytes:
+        usage: "GAUGE"
+        description: "Table size in bytes"
+
+pg_index_usage:
+  query: "SELECT schemaname, tablename, indexname, idx_scan, idx_tup_read, idx_tup_fetch FROM pg_stat_user_indexes WHERE schemaname = 'gmc'"
+  master: true
+  metrics:
+    - schemaname:
+        usage: "LABEL"
+        description: "Schema name"
+    - tablename:
+        usage: "LABEL"
+        description: "Table name"
+    - indexname:
+        usage: "LABEL"
+        description: "Index name"
+    - idx_scan:
+        usage: "COUNTER"
+        description: "Number of index scans"
+    - idx_tup_read:
+        usage: "COUNTER"
+        description: "Number of index tuples read"
+    - idx_tup_fetch:
+        usage: "COUNTER"
+        description: "Number of index tuples fetched"
+
+pg_slow_queries:
+  query: "SELECT query, calls, total_exec_time, mean_exec_time, max_exec_time FROM pg_stat_statements WHERE mean_exec_time > 100 ORDER BY mean_exec_time DESC LIMIT 10"
+  master: true
+  metrics:
+    - query:
+        usage: "LABEL"
+        description: "Query text"
+    - calls:
+        usage: "COUNTER"
+        description: "Number of times executed"
+    - total_exec_time:
+        usage: "COUNTER"
+        description: "Total time spent executing"
+    - mean_exec_time:
+        usage: "GAUGE"
+        description: "Mean execution time"
+    - max_exec_time:
+        usage: "GAUGE"
+        description: "Maximum execution time"
+
+pg_replication_lag:
+  query: "SELECT client_addr, state, sync_state, EXTRACT(EPOCH FROM (now() - backend_start)) AS backend_age, EXTRACT(EPOCH FROM (now() - state_change)) AS state_age FROM pg_stat_replication"
+  master: true
+  metrics:
+    - client_addr:
+        usage: "LABEL"
+        description: "Client address"
+    - state:
+        usage: "LABEL"
+        description: "Replication state"
+    - sync_state:
+        usage: "LABEL"
+        description: "Sync state"
+    - backend_age:
+        usage: "GAUGE"
+        description: "Backend age in seconds"
+    - state_age:
+        usage: "GAUGE"
+        description: "State age in seconds"
+
+pg_connection_states:
+  query: "SELECT state, count(*) as count FROM pg_stat_activity WHERE pid != pg_backend_pid() GROUP BY state"
+  master: true
+  metrics:
+    - state:
+        usage: "LABEL"
+        description: "Connection state"
+    - count:
+        usage: "GAUGE"
+        description: "Number of connections"
+
+pg_vacuum_stats:
+  query: "SELECT schemaname, tablename, last_vacuum, last_autovacuum, vacuum_count, autovacuum_count, last_analyze, last_autoanalyze, analyze_count, autoanalyze_count FROM pg_stat_user_tables WHERE schemaname = 'gmc'"
+  master: true
+  metrics:
+    - schemaname:
+        usage: "LABEL"
+        description: "Schema name"
+    - tablename:
+        usage: "LABEL"
+        description: "Table name"
+    - vacuum_count:
+        usage: "COUNTER"
+        description: "Number of times manually vacuumed"
+    - autovacuum_count:
+        usage: "COUNTER"
+        description: "Number of times auto vacuumed"
+    - analyze_count:
+        usage: "COUNTER"
+        description: "Number of times manually analyzed"
+    - autoanalyze_count:
+        usage: "COUNTER"
+        description: "Number of times auto analyzed"
+
+pg_gmc_business_metrics:
+  query: |
+    SELECT 
+      'tech_achievement' as table_name,
+      status,
+      audit_status,
+      COUNT(*) as count
+    FROM gmc.tech_achievement 
+    GROUP BY status, audit_status
+    UNION ALL
+    SELECT 
+      'tech_requirement' as table_name,
+      status,
+      audit_status,
+      COUNT(*) as count
+    FROM gmc.tech_requirement 
+    GROUP BY status, audit_status
+  master: true
+  metrics:
+    - table_name:
+        usage: "LABEL"
+        description: "Business table name"
+    - status:
+        usage: "LABEL"
+        description: "Record status"
+    - audit_status:
+        usage: "LABEL"
+        description: "Audit status"
+    - count:
+        usage: "GAUGE"
+        description: "Record count"

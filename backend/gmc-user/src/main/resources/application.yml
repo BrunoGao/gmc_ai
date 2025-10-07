@@ -5,9 +5,30 @@ spring:
   application:
     name: gmc-user
   
+  profiles:
+    active: ${ACTIVE_PROFILE:dev}
+    
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_SERVER:localhost:8848}
+        namespace: ${NACOS_NAMESPACE:gmc}
+        group: DEFAULT_GROUP
+        metadata:
+          management.endpoints.web.exposure.include: health,info,metrics,prometheus,env,configprops
+      config:
+        server-addr: ${NACOS_SERVER:localhost:8848}
+        namespace: ${NACOS_NAMESPACE:gmc}
+        group: DEFAULT_GROUP
+        file-extension: yml
+        shared-configs:
+          - data-id: gmc-common.yml
+            group: DEFAULT_GROUP
+            refresh: true
+  
   datasource:
     type: com.alibaba.druid.pool.DruidDataSource
-    url: jdbc:mysql://localhost:3306/gmc_platform?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/gmc_platform?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8
     username: ${MYSQL_USERNAME:gmc_user}
     password: ${MYSQL_PASSWORD:gmc_pass_2024}
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -93,9 +114,56 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus,env,configprops,refresh,loggers
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: always
+      show-components: always
+    metrics:
+      enabled: true
+    prometheus:
+      enabled: true
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    tags:
+      application: ${spring.application.name}
+      environment: ${ENVIRONMENT:dev}
+  health:
+    db:
+      enabled: true
+    redis:
+      enabled: true
 
+# 分布式链路追踪配置
+spring:
+  sleuth:
+    sampler:
+      probability: 1.0
+    zipkin:
+      base-url: ${ZIPKIN_URL:http://localhost:9411}
+    jaeger:
+      http-sender:
+        endpoint: ${JAEGER_ENDPOINT:http://localhost:14268/api/traces}
+
+# 日志配置
 logging:
   level:
-    com.sygroup.gmc: debug
+    com.sygroup.gmc: ${LOG_LEVEL:debug}
+    org.springframework.security: ${LOG_LEVEL:debug}
     com.alibaba.druid.filter.stat.StatFilter: debug
+    org.springframework.cloud: ${LOG_LEVEL:debug}
+  pattern:
+    file: '%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{traceId:-},%X{spanId:-}] [%X{userId:-}] %logger{50} - %msg%n'
+    console: '%clr(%d{yyyy-MM-dd HH:mm:ss.SSS}){faint} %clr([%thread]){magenta} %clr(%-5level) [%clr(%X{traceId:-}){cyan},%clr(%X{spanId:-}){cyan}] [%clr(%X{userId:-}){blue}] %clr(%logger{50}){cyan} - %msg%n'
+  file:
+    name: logs/gmc-user.log
+    max-size: 100MB
+    max-history: 30
+  logback:
+    rollingpolicy:
+      max-file-size: 100MB
+      max-history: 30
+      total-size-cap: 5GB

@@ -13,6 +13,8 @@
 
     <modules>
         <module>gmc-common</module>
+        <module>gmc-config</module>
+        <module>gmc-monitor</module>
         <module>gmc-gateway</module>
         <module>gmc-user</module>
         <module>gmc-achievement</module>

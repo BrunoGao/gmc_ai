@@ -1,0 +1,83 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - "rules/*.yml"
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          - alertmanager:9093
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'gmc-services'
+    consul_sd_configs:
+      - server: 'nacos:8848'
+        services: ['gmc-gateway', 'gmc-user', 'gmc-achievement', 'gmc-demand', 'gmc-match', 'gmc-ai']
+    relabel_configs:
+      - source_labels: [__meta_consul_service]
+        target_label: service
+      - source_labels: [__meta_consul_node]
+        target_label: node
+
+  - job_name: 'gmc-gateway'
+    static_configs:
+      - targets: ['gmc-gateway:8080']
+    metrics_path: '/actuator/prometheus'
+
+  - job_name: 'gmc-user'
+    static_configs:
+      - targets: ['gmc-user:8081']
+    metrics_path: '/actuator/prometheus'
+
+  - job_name: 'gmc-achievement'
+    static_configs:
+      - targets: ['gmc-achievement:8082']
+    metrics_path: '/actuator/prometheus'
+
+  - job_name: 'gmc-demand'
+    static_configs:
+      - targets: ['gmc-demand:8083']
+    metrics_path: '/actuator/prometheus'
+
+  - job_name: 'gmc-match'
+    static_configs:
+      - targets: ['gmc-match:8084']
+    metrics_path: '/actuator/prometheus'
+
+  - job_name: 'gmc-ai'
+    static_configs:
+      - targets: ['gmc-ai:8085']
+    metrics_path: '/actuator/prometheus'
+
+  - job_name: 'gmc-config'
+    static_configs:
+      - targets: ['gmc-config:8888']
+    metrics_path: '/actuator/prometheus'
+
+  - job_name: 'gmc-monitor'
+    static_configs:
+      - targets: ['gmc-monitor:9999']
+    metrics_path: '/actuator/prometheus'
+
+  - job_name: 'mysql'
+    static_configs:
+      - targets: ['mysql-exporter:9104']
+
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis-exporter:9121']
+
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets: ['node-exporter:9100']
+
+  - job_name: 'elasticsearch'
+    static_configs:
+      - targets: ['elasticsearch-exporter:9114']

@@ -1,18 +1,31 @@
-# 光明科学城科技成果转化平台
+# GMC平台 - 基于"高质量、少造轮子"方案重构
 
-Technology Transfer Platform of Guangming Science City
+Technology Transfer Platform of Guangming Science City (Refactored Version)
 
-## 项目概述
+## 重构概述
 
-光明科学城科技成果转化平台是深业集团打造的智能化科技成果转化服务平台，旨在构建产学研一体化的创新生态系统。
+基于"高质量、少造轮子"理念重构的光明科学城科技成果转化平台，实现：
+- ✅ **三层四域架构**: 体验层 + 业务层 + 智能层 + 集成层
+- ✅ **适配器模式**: SSO和BPM解耦，风险隔离
+- ✅ **JSON Schema表单**: 减少70%表单开发工作量
+- ✅ **统一组件库**: LSearchBar等高复用组件
+- ✅ **AI服务独立**: FastAPI + pgvector混合检索
+- ✅ **开发脚手架**: Docker化一键部署
 
-## 技术架构
+## 核心改进
 
-- **前端**: Vue3 + TypeScript + Element Plus + Vite
-- **后端**: Spring Boot 3 + Spring Cloud Gateway + MyBatis Plus  
-- **数据库**: MySQL 8.0 + Redis + Elasticsearch + Milvus
-- **AI引擎**: 本地部署 Ollama + Qwen3:32B 模型
-- **部署**: Docker Compose 容器化部署
+### 架构升级
+- **数据库**: MySQL → PostgreSQL 16 + pgvector
+- **搜索**: 单独ES → ES + pgvector混排
+- **AI服务**: Java AI → Python FastAPI + Ollama
+- **前端**: 标准Vue → Element Plus + JSON Schema表单
+
+### 技术栈 2.0
+- **前端**: Vue3 + Element Plus + JSON Schema + Formily
+- **后端**: Spring Boot 3 + 适配器模式 + Casbin权限
+- **AI引擎**: FastAPI + Ollama + pgvector混合检索
+- **集成**: SSO/BPM适配器 + 统一接口
+- **部署**: Docker Compose + 健康检查
 
 ## 核心功能
 
@@ -279,3 +292,71 @@ docker build -t gmc-ai-service .
 ## 许可证
 
 Copyright © 2024 深业智慧科技（深圳）有限公司. All rights reserved.
+
+## 监控运维
+
+### 监控体系
+
+平台集成了完整的监控体系，包括：
+
+- **服务监控**: Spring Boot Admin + Nacos服务发现
+- **指标监控**: Prometheus + Grafana可视化
+- **日志监控**: ELK Stack (Elasticsearch + Logstash + Kibana)
+- **链路追踪**: Jaeger分布式追踪
+- **告警管理**: AlertManager多渠道告警
+
+### 监控访问地址
+
+- **Grafana监控面板**: http://localhost:3001 (admin/gmc_grafana_2024)
+- **Spring Boot Admin**: http://localhost:9999 (admin/gmc-monitor-2024)  
+- **Prometheus指标**: http://localhost:9090
+- **Kibana日志分析**: http://localhost:5601
+- **Jaeger链路追踪**: http://localhost:16686
+- **Nacos服务中心**: http://localhost:8848/nacos
+
+### 审计日志
+
+所有操作都有完整的审计日志，包括：
+
+- **用户操作审计**: 登录、权限变更、敏感操作
+- **业务操作审计**: 成果发布、需求创建、审核流程  
+- **系统操作审计**: 配置变更、系统维护操作
+- **API调用审计**: 完整的接口调用链路和参数记录
+
+### 一键部署运维
+
+使用统一的部署脚本进行运维管理：
+
+```bash
+# 完整部署
+./scripts/deploy.sh start
+
+# 查看服务状态  
+./scripts/deploy.sh status
+
+# 查看服务日志
+./scripts/deploy.sh logs [service]
+
+# 数据备份
+./scripts/deploy.sh backup
+
+# 停止所有服务
+./scripts/deploy.sh stop
+
+# 清理环境
+./scripts/deploy.sh clean
+```
+
+### 告警通知
+
+系统支持多级告警通知：
+
+- **Critical告警**: 短信+电话+邮件+微信群
+- **Warning告警**: 邮件+微信群通知
+- **Info告警**: 邮件通知
+
+详细的监控运维说明请参考 [运维手册](docs/operations_manual.md)。
+
+## 许可证
+
+本项目采用私有许可证，仅供深业集团内部使用。

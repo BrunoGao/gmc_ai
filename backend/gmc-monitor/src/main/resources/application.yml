@@ -1,0 +1,61 @@
+server:
+  port: 9999
+
+spring:
+  application:
+    name: gmc-monitor
+    
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_SERVER:localhost:8848}
+        namespace: ${NACOS_NAMESPACE:gmc}
+        
+  boot:
+    admin:
+      discovery:
+        ignored-services: nacos-*
+      notify:
+        mail:
+          enabled: true
+          to: ${MONITOR_EMAIL:admin@sygroup.com}
+          from: ${MAIL_FROM:noreply@sygroup.com}
+          subject: '【GMC监控告警】#{application.name} (#{application.id}) #{to.status}'
+          template: classpath:/templates/email-alert.html
+        webhook:
+          enabled: true
+          url: ${WEBHOOK_URL:http://localhost:8086/api/webhook/alert}
+          
+  mail:
+    host: ${MAIL_HOST:smtp.exmail.qq.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:noreply@sygroup.com}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,env,loggers,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+logging:
+  level:
+    de.codecentric.boot.admin: debug
+    org.springframework.boot.admin: debug
+  pattern:
+    file: '%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{traceId},%X{spanId}] %logger{50} - %msg%n'
+  file:
+    name: logs/gmc-monitor.log

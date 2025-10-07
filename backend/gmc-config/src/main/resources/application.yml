@@ -1,0 +1,57 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: gmc-config
+  
+  profiles:
+    active: native
+    
+  cloud:
+    config:
+      server:
+        native:
+          search-locations: classpath:/config/,file:./config/
+        git:
+          uri: ${CONFIG_GIT_URI:https://github.com/sygroup/gmc-config.git}
+          search-paths: '{application}'
+          username: ${CONFIG_GIT_USERNAME:}
+          password: ${CONFIG_GIT_PASSWORD:}
+          clone-on-start: true
+          force-pull: true
+        health:
+          repositories:
+            gmc:
+              name: gmc-config
+              profiles: dev,test,prod
+              
+    nacos:
+      discovery:
+        server-addr: ${NACOS_SERVER:localhost:8848}
+        namespace: ${NACOS_NAMESPACE:gmc}
+        group: DEFAULT_GROUP
+        
+  security:
+    user:
+      name: ${CONFIG_USER:gmc-config}
+      password: ${CONFIG_PASSWORD:gmc-config-2024}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,env,configprops,refresh,restart
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    org.springframework.cloud.config: debug
+    org.springframework.security: debug
+  pattern:
+    file: '%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{traceId},%X{spanId}] %logger{50} - %msg%n'
+    console: '%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{traceId},%X{spanId}] %logger{50} - %msg%n'
+  file:
+    name: logs/gmc-config.log
